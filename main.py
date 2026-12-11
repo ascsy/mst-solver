@@ -7,11 +7,17 @@ total weight of the minimum spanning tree, or -1 if disconnected.
 N == 1 prints 0.
 
 Algorithm: Kruskal with union-find (path halving + union by size).
-Edges are sorted by weight with the C-level Timsort; the union-find
-loop is the only Python-level per-edge work and exits as soon as
-N-1 edges are taken. Standard library only, no network.
+Edges are sorted by weight only (operator.itemgetter(0)): comparing
+plain ints is about twice as fast as comparing (w, u, v) tuples, and
+ties need no order since every MST has the same total weight. Two
+inputs skip the sort entirely: fewer than n-1 edges can never connect
+the graph, and exactly n-1 edges are the tree itself when connected,
+so the union-find pass alone decides both. The union-find loop is the
+only Python-level per-edge work and exits as soon as N-1 edges are
+taken. Standard library only, no network.
 """
 import sys
+from operator import itemgetter
 
 
 def main():
@@ -22,10 +28,19 @@ def main():
     if n <= 1:
         sys.stdout.write("0")
         return
+    m = data[1] if len(data) > 1 else 0
+    if m < n - 1:
+        # A connected graph on n vertices needs at least n-1 edges.
+        sys.stdout.write("-1")
+        return
     # Triples (u, v, w) start at index 2; build (w, u, v) tuples so
     # the sort key is the weight.
     edges = list(zip(data[4::3], data[2::3], data[3::3]))
-    edges.sort()
+    if m > n - 1:
+        # With exactly n-1 edges the graph is its own spanning tree
+        # when connected, so no sort is needed; the union-find pass
+        # below decides it.
+        edges.sort(key=itemgetter(0))
     parent = list(range(n))
     size = [1] * n
     total = 0
